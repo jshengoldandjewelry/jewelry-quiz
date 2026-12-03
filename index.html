@@ -67,6 +67,7 @@ body.introfull .introvid { height: 100vh; height: 100svh; width: 100vw; width: m
 .btn-gold:hover { background: #cc9379; }
 .btn-line { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
 .btn-line:hover { background: var(--ink); color: #fff; }
+.btn:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
 .btn:focus-visible, .opt:focus-visible, .flip-front:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .facts { display: flex; gap: 20px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
 .facts span::before { content: ""; display: inline-block; width: 6px; height: 6px; background: var(--gold); margin-right: 8px; transform: rotate(45deg); }
@@ -878,7 +879,7 @@ var ILL = [
     flipping = false; setFaces(false);
     $("hint").textContent = "沿著虛線劃開卡包，看看為你挑的那一款";
     if (window.__resetPack) window.__resetPack();
-    $("again").hidden = ranked.length < 2;
+    $("again").hidden = ranked.length < 2; $("again").disabled = true;
     setCard(ranked[0]);
     show("result");
   }
@@ -933,7 +934,7 @@ var ILL = [
   }
   function reveal() {
     if ($("cardbox").classList.contains("sealed")) { $("cardbox").classList.remove("sealed"); $("pack").classList.add("gone"); }
-    burst();
+    burst(); $("again").disabled = false;
     $("cardbox").classList.add("revealed");
     if (window.__tiltDemo) window.__tiltDemo(1500);
     $("card").classList.add("flipped");
@@ -1070,7 +1071,7 @@ var ILL = [
   $("front").addEventListener("click", reveal);
   var flipping = false;
   $("again").addEventListener("click", function () {
-    if (flipping) return;
+    if (flipping || $("again").disabled || $("cardbox").classList.contains("sealed")) return;
     var card = $("card");
     cursor = (cursor + 1) % ranked.length;
     var next = ranked[cursor];
@@ -1100,7 +1101,7 @@ var ILL = [
     }
     function reset() {
       opened = false; drag = null; cancelAnimationFrame(backRaf);
-      box.classList.add("sealed"); pack.className = "pack"; pack.style.transform = ""; setT(0);
+      $("again").disabled = true; box.classList.add("sealed"); pack.className = "pack"; pack.style.transform = ""; setT(0);
       [top, flap, body, beam, line, cut, slit].forEach(function (n) { n.getAnimations && n.getAnimations().forEach(function (a) { a.cancel(); }); });
       $("card").getAnimations && $("card").getAnimations().forEach(function (a) { a.cancel(); });
     }
