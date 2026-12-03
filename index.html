@@ -223,6 +223,16 @@ body.introfull .introvid { height: 100vh; height: 100svh; width: 100vw; width: m
 .fing i { position: absolute; top: 2px; left: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, rgba(216,164,141,.9) 32% 55%, rgba(216,164,141,0) 60%);
   box-shadow: 0 0 10px rgba(255,200,140,.9); animation: swipe 1.6s ease-in-out infinite; }
 @keyframes swipe { 0%, 100% { transform: translateX(0) scale(.9); } 50% { transform: translateX(16px) scale(1.05); } }
+
+/* gold shine that follows the finger (only while moving) */
+.glare { position: absolute; inset: 0; border-radius: 10px; pointer-events: none; opacity: 0; transition: opacity .35s; z-index: 4;
+  background:
+    radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), rgba(255,248,225,.75) 0, rgba(255,214,130,.45) 14%, rgba(240,180,90,.18) 30%, rgba(240,180,90,0) 50%),
+    linear-gradient(calc(105deg + var(--ry, 0deg) * 2), rgba(255,200,110,0) 32%, rgba(255,205,120,.35) 45%, rgba(255,246,220,.6) 50%, rgba(255,205,120,.3) 55%, rgba(255,200,110,0) 68%);
+  mix-blend-mode: screen; }
+.card.tilting .glare, .card.demo .glare { opacity: 1; }
+.gspark { position: fixed; width: var(--s, 10px); height: var(--s, 10px); pointer-events: none; z-index: 61; background: #ffe7a8;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px #ffc861) drop-shadow(0 0 2px #fff); }
 .stage { position: relative; }
 /* thin pearly light that passes over the whole page when the card is revealed */
 .glint { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
@@ -316,6 +326,7 @@ body.noscroll { overflow: hidden; }
               <div class="pname" id="pname"></div>
               <a class="btn btn-gold go" id="plink" href="#" target="_blank" rel="noopener">到商品頁看看</a>
             </div>
+            <div class="glare"></div>
           </div>
         </div>
       </div>
@@ -874,6 +885,24 @@ var ILL = [
       card.style.setProperty("--rx", ((0.5 - y) * k).toFixed(1) + "deg");
       card.style.setProperty("--hx", Math.round(x * 100) + "%");
       card.style.setProperty("--hy", Math.round(y * 100) + "%");
+      if (card.classList.contains("flipped")) spark(e.clientX, e.clientY, 3);
+    }
+    var lastSpark = 0;
+    function spark(cx, cy, n) {
+      var now = performance.now(); if (now - lastSpark < 60) return; lastSpark = now;
+      for (var q = 0; q < (n || 2); q++) {
+        var el = document.createElement("i"); el.className = "gspark";
+        var sz = 9 + Math.random() * 13; el.style.setProperty("--s", sz.toFixed(0) + "px");
+        el.style.left = (cx + (Math.random() - .5) * 60 - sz / 2) + "px";
+        el.style.top = (cy + (Math.random() - .5) * 60 - sz / 2) + "px";
+        if (Math.random() < .35) el.style.background = "#fffbe8";
+        document.body.appendChild(el);
+        if (el.animate) {
+          el.animate([{ opacity: 0, transform: "scale(0) rotate(0deg)" }, { opacity: 1, transform: "scale(1.2) rotate(45deg)", offset: .3 }, { opacity: 0, transform: "translateY(-14px) scale(.3) rotate(120deg)" }],
+            { duration: 900 + Math.random() * 500, easing: "ease-out", fill: "both" });
+        }
+        setTimeout(function (n2) { return function () { if (n2.parentNode) n2.parentNode.removeChild(n2); }; }(el), 1500);
+      }
     }
     var touched = false, demoRaf = 0, demoT0 = 0;
     function demoStep(ts) {
@@ -888,6 +917,7 @@ var ILL = [
       card.style.setProperty("--rx", rx.toFixed(1) + "deg");
       card.style.setProperty("--hx", Math.round(50 + ry * 3) + "%");
       card.style.setProperty("--hy", Math.round(50 - rx * 4) + "%");
+      if (ramp >= 1 && Math.random() < .5) { var rr = card.getBoundingClientRect(); spark(rr.left + rr.width * (0.5 + ry / 48), rr.top + rr.height * (0.5 - rx / 28), 1); }
       demoRaf = requestAnimationFrame(demoStep);
     }
     window.__tiltDemo = function (delay) {
