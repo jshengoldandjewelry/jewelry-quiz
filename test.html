@@ -235,6 +235,18 @@ body.introfull .introvid { height: 100vh; height: 100svh; width: 100vw; width: m
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px #ffc861) drop-shadow(0 0 2px #fff); }
 
 /* ===== 測試款：開卡包 ===== */
+.pack { --t: 0; }
+.pk-top:not(.pk-flap) { clip-path: inset(0 0 0 calc(var(--t) * 100%)); }
+.pk-flap { clip-path: inset(-20px calc(100% - var(--t) * 100%) 0 0); transform-origin: calc(var(--t) * 100%) 100%;
+  transform: translateY(calc(var(--t) * -7px)) rotate(calc(var(--t) * -5deg)); }
+.pk-flap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+  background: linear-gradient(135deg, transparent 33%, #fff6ec 33% 66%, transparent 66%) 0 0 / 8px 5px repeat-x; opacity: .9; }
+.pk-slit { position: absolute; left: 0; top: calc(15% - 5px); height: 10px; width: calc(var(--t) * 100%); pointer-events: none; border-radius: 0 6px 6px 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0), #fffdf6 40%, #ffe6a8 60%, rgba(255,230,170,0));
+  box-shadow: 0 0 14px 5px rgba(255,214,140,.85), 0 0 34px 10px rgba(255,236,200,.55); opacity: calc(var(--t) * 6); }
+.pk-slit::after { content: ""; position: absolute; right: -9px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, rgba(255,220,150,.8) 40%, rgba(255,220,150,0) 70%); }
+.hap { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .cardbox.sealed .card { visibility: hidden; }
 .pack { position: absolute; inset: -4px -6px; z-index: 6; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .cardbox:not(.sealed) .pack { pointer-events: none; }
@@ -373,12 +385,15 @@ body.noscroll { overflow: hidden; }
           <div class="pk-crimp bottom"></div>
         </div>
         <div class="pk-top"><div class="pk-crimp"></div></div>
+        <div class="pk-slit" id="pkslit"></div>
+        <div class="pk-top pk-flap" id="pkflap"><div class="pk-crimp"></div></div>
         <div class="pk-line"></div>
-        <div class="pk-cut" id="pkcut"></div>
+        <div class="pk-cut" id="pkcut" hidden></div>
         <div class="pk-finger"><i></i></div>
-        <div class="pk-tip">沿著虛線劃開 →</div>
+        <div class="pk-tip">從左邊沿著虛線劃到底 →</div>
         <div class="pk-beam"></div>
       </div>
+      <label class="hap" aria-hidden="true"><input type="checkbox" switch id="hapsw" tabindex="-1"></label>
       </div>
       <div class="swipehint" id="swipehint" aria-hidden="true"><span class="fing"><i></i></span><span>按住卡片左右滑動，看金光閃閃</span></div>
     </div>
@@ -1064,75 +1079,86 @@ var ILL = [
   });
   $("restart").addEventListener("click", restart);
 
-  /* ===== 測試款：開卡包 ===== */
+  /* ===== 測試款：開卡包（跟著手指慢慢撕開＋震動） ===== */
   (function () {
     var pack = $("pack"), box = $("cardbox"), cut = $("pkcut");
-    var top = pack.querySelector(".pk-top"), body = pack.querySelector(".pk-body"), beam = pack.querySelector(".pk-beam"), line = pack.querySelector(".pk-line");
-    var drag = null, opened = false;
+    var top = pack.querySelector(".pk-top:not(.pk-flap)"), flap = $("pkflap"), body = pack.querySelector(".pk-body"), beam = pack.querySelector(".pk-beam"), line = pack.querySelector(".pk-line"), slit = $("pkslit");
+    var hapLabel = document.querySelector(".hap");
+    var drag = null, opened = false, t = 0, backRaf = 0;
+    function setT(v) { t = Math.max(0, Math.min(1, v)); pack.style.setProperty("--t", t.toFixed(4)); }
+    /* 震動：Android 用 vibrate；iPhone（iOS 18 以上）用系統開關的觸感 */
+    function tick(strength) {
+      if (navigator.vibrate) { navigator.vibrate(Math.round(6 + strength * 14)); return; }
+      try { hapLabel.click(); } catch (err) {}
+    }
     function reset() {
-      opened = false; drag = null;
-      box.classList.add("sealed");
-      pack.className = "pack";
-      [top, body, beam, line].forEach(function (n) { n.getAnimations && n.getAnimations().forEach(function (a) { a.cancel(); }); });
+      opened = false; drag = null; cancelAnimationFrame(backRaf);
+      box.classList.add("sealed"); pack.className = "pack"; setT(0);
+      [top, flap, body, beam, line, cut, slit].forEach(function (n) { n.getAnimations && n.getAnimations().forEach(function (a) { a.cancel(); }); });
       $("card").getAnimations && $("card").getAnimations().forEach(function (a) { a.cancel(); });
-      cut.style.width = "0";
     }
     window.__resetPack = reset;
-    function progress(e) {
-      var r = pack.getBoundingClientRect();
-      var lineY = r.top + r.height * 0.15;
-      if (Math.abs(e.clientY - lineY) > r.height * 0.16) return -1;
-      var x0 = Math.min(drag.x0, e.clientX), x1 = Math.max(drag.x0, e.clientX);
-      drag.min = Math.min(drag.min, x0); drag.max = Math.max(drag.max, x1);
-      return (drag.max - drag.min) / (r.width * 0.72);
-    }
+    function xToT(clientX) { var r = pack.getBoundingClientRect(); return (clientX - r.left) / r.width; }
     pack.addEventListener("pointerdown", function (e) {
       if (opened) return;
-      drag = { x0: e.clientX, min: e.clientX, max: e.clientX, moved: false };
+      var r = pack.getBoundingClientRect();
+      var nearLine = Math.abs(e.clientY - (r.top + r.height * 0.15)) < r.height * 0.18;
+      var fromLeft = xToT(e.clientX) < 0.4;
+      cancelAnimationFrame(backRaf);
+      drag = { ok: nearLine && fromLeft, lastX: e.clientX, lastT: performance.now(), acc: 0, moved: false };
       pack.classList.add("dragging");
       try { pack.setPointerCapture(e.pointerId); } catch (err) {}
+      if (drag.ok) setT(Math.max(t, xToT(e.clientX) - 0.02));
     });
     pack.addEventListener("pointermove", function (e) {
       if (!drag || opened) return;
-      var pr = progress(e);
-      if (pr < 0) return;
+      var now = performance.now(), dx = e.clientX - drag.lastX, dt = Math.max(1, now - drag.lastT);
+      drag.lastX = e.clientX; drag.lastT = now;
+      if (!drag.ok) { if (Math.abs(dx) > 2) drag.moved = true; return; }
       drag.moved = true;
-      var r = pack.getBoundingClientRect();
-      cut.style.left = ((drag.min - r.left) / r.width * 100) + "%";
-      cut.style.width = (Math.min(1, pr) * 72 * r.width / r.width) + "%";
-      if (window.__spark) window.__spark(e.clientX, e.clientY, 2);
-      if (navigator.vibrate && Math.random() < .15) navigator.vibrate(5);
-      if (pr >= 1) open();
+      setT(xToT(e.clientX));
+      /* 速度越快，震動越密 */
+      var speed = Math.abs(dx) / dt;
+      drag.acc += Math.abs(dx);
+      var step = speed > 1.2 ? 7 : speed > 0.6 ? 11 : 16;
+      if (drag.acc >= step) { drag.acc = 0; tick(Math.min(1, speed / 1.5)); }
+      if (dx > 0 && window.__spark && Math.random() < .6) { var r = pack.getBoundingClientRect(); window.__spark(e.clientX, r.top + r.height * 0.15, 2); }
+      if (t >= 0.96) open();
     });
     function end() {
       if (!drag || opened) return;
-      var moved = drag.moved; drag = null;
+      var d = drag; drag = null;
       pack.classList.remove("dragging");
-      cut.style.width = "0";
-      if (!moved) { pack.classList.remove("nudge"); void pack.offsetWidth; pack.classList.add("nudge"); }
+      if (!d.ok || !d.moved) { pack.classList.remove("nudge"); void pack.offsetWidth; pack.classList.add("nudge"); }
+      /* 沒劃完：封口慢慢合回去 */
+      var from = t, t0 = performance.now();
+      (function back(ts) {
+        var k = Math.min(1, (ts - t0) / 320);
+        setT(from * (1 - k * k * (3 - 2 * k)));
+        if (k < 1) backRaf = requestAnimationFrame(back);
+      })(t0);
     }
     pack.addEventListener("pointerup", end);
     pack.addEventListener("pointercancel", end);
     pack.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     function open() {
       if (opened) return;
-      opened = true; drag = null;
+      opened = true; drag = null; setT(1);
       pack.classList.add("dragging");
-      if (navigator.vibrate) navigator.vibrate([12, 40, 25]);
-      cut.style.left = "4%"; cut.style.width = "92%";
+      if (navigator.vibrate) navigator.vibrate([18, 40, 30]); else { tick(1); setTimeout(function () { tick(1); }, 90); }
       line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" });
-      top.animate([{ transform: "none", opacity: 1 }, { transform: "translate(60px,-90px) rotate(28deg)", opacity: 0 }], { duration: 650, easing: "cubic-bezier(.3,.6,.4,1)", fill: "forwards" });
-      cut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 150, fill: "forwards" });
+      top.style.visibility = "hidden";
+      flap.animate([{ transform: "translateY(-7px) rotate(-5deg)", opacity: 1 }, { transform: "translate(70px,-110px) rotate(32deg)", opacity: 0 }], { duration: 650, easing: "cubic-bezier(.3,.6,.4,1)", fill: "forwards" });
+      slit.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200, fill: "forwards" });
       beam.animate([{ opacity: 0, height: "0px" }, { opacity: 1, height: "260px", offset: .35 }, { opacity: 0, height: "340px" }], { duration: 1000, easing: "ease-out", fill: "both" });
       var r = pack.getBoundingClientRect();
       if (window.__spark) { for (var k = 0; k < 6; k++) setTimeout(function () { window.__spark(r.left + Math.random() * r.width, r.top + r.height * 0.15, 3); }, k * 70); }
       setTimeout(function () {
         box.classList.remove("sealed");
-        var c = $("card");
-        c.animate([{ transform: "translateY(18%) scale(.92)", opacity: 0 }, { transform: "translateY(-6%) scale(1.03)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 700, easing: "cubic-bezier(.2,.7,.3,1)" });
+        $("card").animate([{ transform: "translateY(18%) scale(.92)", opacity: 0 }, { transform: "translateY(-6%) scale(1.03)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 700, easing: "cubic-bezier(.2,.7,.3,1)" });
         body.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(70%)", opacity: 0 }], { duration: 750, easing: "cubic-bezier(.5,0,.6,1)", fill: "forwards" });
       }, 380);
-      setTimeout(function () { pack.classList.add("gone"); reveal(); }, 1150);
+      setTimeout(function () { pack.classList.add("gone"); top.style.visibility = ""; reveal(); }, 1150);
     }
   })();
 })();
