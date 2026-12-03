@@ -201,6 +201,28 @@ body.introfull .introvid { height: 100vh; height: 100svh; width: 100vw; width: m
 .fx-ring { position: absolute; left: 50%; top: 42%; width: 120px; height: 120px; border-radius: 50%; border: 3px solid rgba(255,225,160,.95); box-shadow: 0 0 24px 6px rgba(255,214,140,.75), inset 0 0 18px rgba(255,240,200,.8); opacity: 0; }
 .fx-star { position: absolute; left: 50%; top: 42%; opacity: 0; background: #fffbe8;
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+
+/* affordance: floating card, ground shadow + glow, auto demo tilt, swipe hint */
+.cardbox::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -26px; height: 26px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(138,90,68,.32), rgba(138,90,68,0) 70%); }
+.cardbox::before { content: ""; position: absolute; left: 4%; right: 4%; bottom: -34px; height: 44px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(255,214,150,.9), rgba(255,226,180,.35) 45%, rgba(255,230,190,0) 72%); filter: blur(4px); }
+.cardbox.revealed .card { animation: floaty 3.2s ease-in-out infinite; }
+.cardbox.revealed::after { animation: shadowy 3.2s ease-in-out infinite; }
+.cardbox.revealed::before { animation: glowy 3.2s ease-in-out infinite; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes shadowy { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.86); opacity: .65; } }
+@keyframes glowy { 0%, 100% { opacity: .55; transform: scaleX(1); } 50% { opacity: 1; transform: scaleX(1.08); } }
+.card.demo .card-inner { transition: none; }
+.swipehint { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 34px auto 0; width: fit-content; padding: 8px 16px 8px 12px;
+  border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid #f0d3c6; color: #8a5a44; font-size: .85rem; letter-spacing: .04em;
+  box-shadow: 0 4px 14px rgba(216,164,141,.25); opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s; pointer-events: none; }
+.swipehint.on { opacity: 1; transform: none; }
+.fing { position: relative; width: 34px; height: 22px; }
+.fing::before { content: ""; position: absolute; left: 2px; right: 2px; top: 10px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #d8a48d, transparent); }
+.fing i { position: absolute; top: 2px; left: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, rgba(216,164,141,.9) 32% 55%, rgba(216,164,141,0) 60%);
+  box-shadow: 0 0 10px rgba(255,200,140,.9); animation: swipe 1.6s ease-in-out infinite; }
+@keyframes swipe { 0%, 100% { transform: translateX(0) scale(.9); } 50% { transform: translateX(16px) scale(1.05); } }
 .stage { position: relative; }
 /* thin pearly light that passes over the whole page when the card is revealed */
 .glint { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
@@ -298,6 +320,7 @@ body.noscroll { overflow: hidden; }
         </div>
       </div>
       </div>
+      <div class="swipehint" id="swipehint" aria-hidden="true"><span class="fing"><i></i></span><span>按住卡片左右滑動，看金光閃閃</span></div>
     </div>
     <div class="actions">
       <button class="btn btn-line" id="again" type="button">再翻一張同風格的</button>
@@ -769,6 +792,7 @@ var ILL = [
     ranked = rank(s, style);
     cursor = 0;
     $("card").classList.remove("flipped");
+    $("cardbox").classList.remove("revealed"); $("swipehint").classList.remove("on");
     flipping = false; setFaces(false);
     $("hint").textContent = "點一下卡片，翻開適合你的那一款";
     $("again").hidden = ranked.length < 2;
@@ -826,6 +850,8 @@ var ILL = [
   }
   function reveal() {
     burst();
+    $("cardbox").classList.add("revealed");
+    if (window.__tiltDemo) window.__tiltDemo(1500);
     $("card").classList.add("flipped");
     setFaces(true);
     $("hint").textContent = ranked.length < 2
@@ -849,6 +875,33 @@ var ILL = [
       card.style.setProperty("--hx", Math.round(x * 100) + "%");
       card.style.setProperty("--hy", Math.round(y * 100) + "%");
     }
+    var touched = false, demoRaf = 0, demoT0 = 0;
+    function demoStep(ts) {
+      demoRaf = 0;
+      if (touched || last || !card.classList.contains("flipped")) { card.classList.remove("demo"); return; }
+      if (ts < demoT0) { demoRaf = requestAnimationFrame(demoStep); return; }
+      var t = (ts - demoT0) / 1000;
+      var ramp = Math.min(1, t / 0.8);
+      var ry = Math.sin(t * 1.6) * 16 * ramp, rx = Math.sin(t * 1.1 + 1) * 7 * ramp;
+      card.classList.add("demo");
+      card.style.setProperty("--ry", ry.toFixed(1) + "deg");
+      card.style.setProperty("--rx", rx.toFixed(1) + "deg");
+      card.style.setProperty("--hx", Math.round(50 + ry * 3) + "%");
+      card.style.setProperty("--hy", Math.round(50 - rx * 4) + "%");
+      demoRaf = requestAnimationFrame(demoStep);
+    }
+    window.__tiltDemo = function (delay) {
+      if (touched) return;
+      demoT0 = performance.now() + (delay || 0);
+      setTimeout(function () { if (!touched) $("swipehint").classList.add("on"); }, delay || 0);
+      if (!demoRaf) demoRaf = requestAnimationFrame(demoStep);
+    };
+    function stopDemo() {
+      if (touched) return;
+      touched = true; card.classList.remove("demo");
+      $("swipehint").classList.remove("on");
+    }
+    card.addEventListener("pointerdown", function (e) { if (card.classList.contains("flipped")) stopDemo(); });
     function move(e) { last = e; if (!raf) raf = requestAnimationFrame(apply); }
     function leave() {
       last = null;
