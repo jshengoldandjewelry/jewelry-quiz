@@ -837,8 +837,8 @@ var ILL = [
       var g = GENDER[p[0]] || "U";
       if (style === "F" && g === "M") return;
       if (style === "M" && g === "F") return;
-      var want = (style === "U") ? "U" : style;
-      if (g === want) first.push({ p: p });
+      if (style === "U") { first.push({ p: p }); return; }
+      if (g === style) first.push({ p: p });
       else rest.push({ p: p });
     });
     return shuffle(first).concat(shuffle(rest));
