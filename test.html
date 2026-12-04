@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>從性格看你適合的金飾風格｜傑生金飾</title>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-3WCN2ETHL2"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){ dataLayer.push(arguments); }
+gtag('js', new Date());
+gtag('config', 'G-3WCN2ETHL2', { allow_google_signals: false, allow_ad_personalization_signals: false });
+function track(name, params) { try { gtag('event', name, params || {}); } catch (e) {} }
+</script>
+
 <meta name="description" content="回答 8 個小問題，從性格找出最適合你的自戴金飾風格，並拆開卡包看看為你挑的那一款。傑生金飾 J.SHEN GOLD &amp; JEWELRY。">
 <meta name="theme-color" content="#fff6f2">
 <meta property="og:type" content="website">
@@ -67,6 +76,7 @@ body.introfull .introvid { height: 100vh; height: 100svh; width: 100vw; width: m
 .btn-gold:hover { background: #cc9379; }
 .btn-line { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
 .btn-line:hover { background: var(--ink); color: #fff; }
+.inote .ipriv { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: #a98a7c; text-align: center; }
 .btn:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
 .btn:focus-visible, .opt:focus-visible, .flip-front:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .facts { display: flex; gap: 20px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
@@ -337,6 +347,7 @@ body.noscroll { overflow: hidden; }
       <div class="inote">
         <p>回答 8 個小問題，找出最像你的金飾風格，再依你偏好的款式，拆開屬於你的那張金飾卡包。</p>
         <div class="ifacts"><span>約 1 分鐘</span><span>共 8 題</span><span>結果直接連到商品頁</span></div>
+        <p class="ipriv">本頁僅以匯總方式統計瀏覽人數與點擊次數，不記錄你的答案或個人資料。</p>
       </div>
     </div>
   </section>
@@ -872,6 +883,7 @@ var ILL = [
     $("rtag").textContent = t.tag;
     $("rdesc").textContent = t.desc;
     ranked = rank(s, style);
+    track("quiz_complete", { result_type: resultType });
     cursor = 0;
     $("card").classList.remove("flipped");
     $("cardbox").classList.remove("revealed"); $("swipehint").classList.remove("on");
@@ -885,7 +897,7 @@ var ILL = [
 
   function restart() { answers = []; cur = 0; locked = false; illusKey = ""; renderQuestion(); show("quiz"); }
 
-  $("introvid").addEventListener("click", restart);
+  $("introvid").addEventListener("click", function () { track("quiz_start"); restart(); });
   $("prev").addEventListener("click", function () {
     if (cur > 0 && !locked) { cur--; renderQuestion(); }
   });
@@ -1062,7 +1074,8 @@ var ILL = [
       }
     });
   }
-  $("share").addEventListener("click", openShare);
+  $("share").addEventListener("click", function () { track("share_open"); openShare(); });
+  $("plink").addEventListener("click", function () { var h = this.href || ""; track("product_click", { product_id: h.split("prod_no=")[1] || "", result_type: resultType }); });
   $("sdo").addEventListener("click", doShare);
   $("ssave").addEventListener("click", function () { saveVideo(); });
   $("sclose").addEventListener("click", closeShare);
@@ -1071,6 +1084,7 @@ var ILL = [
   var flipping = false;
   $("again").addEventListener("click", function () {
     if (flipping || $("again").disabled || $("cardbox").classList.contains("sealed")) return;
+    track("card_again", { result_type: resultType });
     var card = $("card");
     cursor = (cursor + 1) % ranked.length;
     var next = ranked[cursor];
@@ -1084,7 +1098,7 @@ var ILL = [
       reveal();
     }
   });
-  $("restart").addEventListener("click", restart);
+  $("restart").addEventListener("click", function () { track("quiz_restart"); restart(); });
 
   /* ===== 測試款：開卡包（跟著手指慢慢撕開＋震動） ===== */
   (function () {
@@ -1163,6 +1177,7 @@ var ILL = [
     pack.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     function open() {
       if (opened) return;
+      track("pack_open", { result_type: resultType });
       opened = true; drag = null; setT(1); untilt();
       pack.classList.add("dragging");
       if (navigator.vibrate) navigator.vibrate([18, 40, 30]); else { tick(1); setTimeout(function () { tick(1); }, 90); }
